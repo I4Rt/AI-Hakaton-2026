@@ -1,11 +1,12 @@
 from collections import defaultdict
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from contextlib import contextmanager
 from uuid import UUID
 
 from loguru import logger
-from pydantic import JsonValue
+from pydantic import JsonValue, TypeAdapter, ValidationError
 from sqlalchemy.exc import DataError, SQLAlchemyError
+from sqlalchemy.orm import Session
 
 from src.db.db_client import DBSessionMaker
 from src.db.repos.form_field_repo import FormFieldRepo
@@ -20,10 +21,34 @@ from src.dto.form_dto import (
 )
 from src.dto.system_setting_dto import SystemSettingDTO
 from src.dto.ticket_attachment_dto import TicketAttachmentCreateDTO, TicketAttachmentDTO
-from src.dto.ticket_dto import TicketCreateDTO, TicketDTO, TicketUpdateDTO
+from src.dto.ticket_dto import TicketCreateDTO, TicketDTO, TicketListItemDTO, TicketOptionDTO, TicketUpdateDTO
 from src.tools.hesk_ticket import ticket_from_hesk, ticket_to_hesk
 
 from .service_protocol import ServiceProtocol
+
+
+TICKET_STATUSES = 'ticket_statuses'
+TICKET_PRIORITIES = 'ticket_priorities'
+TICKET_CATEGORIES = 'ticket_categories'
+TICKET_OPTION_DEFAULTS: dict[str, JsonValue] = {
+    TICKET_STATUSES: {
+        '0': 'Новый',
+        '1': 'Ожидает ответа сотрудника',
+        '2': 'Ожидает ответа клиента',
+        '3': 'Выполнен',
+        '4': 'В работе',
+        '5': 'На паузе',
+    },
+    TICKET_PRIORITIES: {'0': 'Критический', '1': 'Высокий', '2': 'Средний', '3': 'Низкий'},
+    TICKET_CATEGORIES: {},
+}
+_ticket_option_names = TypeAdapter(dict[int, str])
+
+
+def _ticket_option_name(names: dict[int, str], option_id: int | None) -> str | None:
+    if option_id is None:
+        return None
+    return names.get(option_id, f'Неизвестно ({option_id})')
 
 
 class DataService(ServiceProtocol):
@@ -99,9 +124,46 @@ class DataService(ServiceProtocol):
         with self._storage():
             return self._tickets.get_by_id(ticket_id)
 
-    def list_tickets(self) -> list[TicketDTO]:
-        with self._storage():
-            return self._tickets.list_all()
+    def list_tickets(self) -> list[TicketListItemDTO]:
+        with self._storage(), self._db_session_maker.get_session(isolation_level='REPEATABLE READ') as session:
+            tickets = self._tickets.list_all(session)
+            if not tickets:
+                return []
+
+            names = self._load_ticket_option_names(session, (TICKET_STATUSES, TICKET_PRIORITIES, TICKET_CATEGORIES))
+            return [
+                TicketListItemDTO(
+                    **ticket.model_dump(exclude={'status', 'priority', 'category'}),
+                    status=_ticket_option_name(names[TICKET_STATUSES], ticket.status),
+                    priority=_ticket_option_name(names[TICKET_PRIORITIES], ticket.priority),
+                    category=_ticket_option_name(names[TICKET_CATEGORIES], ticket.category),
+                )
+                for ticket in tickets
+            ]
+
+    def list_ticket_statuses(self) -> list[TicketOptionDTO]:
+        return self._list_ticket_options(TICKET_STATUSES)
+
+    def list_ticket_priorities(self) -> list[TicketOptionDTO]:
+        return self._list_ticket_options(TICKET_PRIORITIES)
+
+    def list_ticket_categories(self) -> list[TicketOptionDTO]:
+        return self._list_ticket_options(TICKET_CATEGORIES)
+
+    def _list_ticket_options(self, key: str) -> list[TicketOptionDTO]:
+        with self._storage(), self._db_session_maker.get_session() as session:
+            names = self._load_ticket_option_names(session, (key,))[key]
+            return [TicketOptionDTO(id=option_id, name=name) for option_id, name in sorted(names.items())]
+
+    def _load_ticket_option_names(self, session: Session, keys: Sequence[str]) -> dict[str, dict[int, str]]:
+        values = self._settings.get_values(session, keys)
+        names = {}
+        for key in keys:
+            try:
+                names[key] = _ticket_option_names.validate_python(values.get(key, {}))
+            except ValidationError as exc:
+                raise self.StorageException(f'Invalid ticket options in system setting {key}') from exc
+        return names
 
     def update_ticket(self, ticket_id: UUID, data: TicketUpdateDTO) -> TicketDTO:
         with self._storage():

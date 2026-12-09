@@ -29,7 +29,7 @@ from src.db.repos.system_setting_repo import SystemSettingRepo
 from src.db.repos.ticket_attachment_repo import TicketAttachmentRepo
 from src.db.repos.ticket_repo import TicketRepo
 from src.services.auth_service import AuthService
-from src.services.data_service import DataService
+from src.services.data_service import DataService, TICKET_OPTION_DEFAULTS
 
 from loguru import logger
 from redis import Redis
@@ -124,6 +124,7 @@ def init_storage():
         connection.execute(text("SELECT pg_advisory_xact_lock(hashtext('ai_hakaton_storage_schema'))"))
         for repo in ORDERED_REPOS:
             repo.create_table(connection)
+        system_setting_repo.add_defaults(connection, TICKET_OPTION_DEFAULTS)
     logger.info('Storage schema is ready.')
 
 def init_clients():

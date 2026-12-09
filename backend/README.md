@@ -21,17 +21,26 @@ ssh -N -p 6649 -i "$env:USERPROFILE/.ssh/hserv" -o IdentitiesOnly=yes -o ExitOnF
 
 ## Деплой backend на mine.cringes.ru
 
-Из корня репозитория запустите в PowerShell:
+Клон репозитория на сервере находится в `/opt/ai-hakaton-backend/repository`. Из каталога `backend` установите зависимости и запустите приложение:
 
-```powershell
-powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\backend\deploy\deploy.ps1
+```bash
+cd /opt/ai-hakaton-backend/repository/backend
+python3 -m venv .venv
+.venv/bin/python -m pip install -r requirements.txt
+.venv/bin/python main.py
 ```
 
-Скрипт загружает исходники и файлы деплоя по SSH, устанавливает зависимости в отдельном виртуальном окружении, запускает тесты и переключает службу `ai-hakaton-backend.service` на новый релиз. При неудачном старте он возвращает предыдущий релиз, если тот есть. При первом запуске сервер создаёт `/etc/ai-hakaton-backend/backend.env` из параметров контейнера `ai-hakaton-postgres17` и генерирует постоянный ключ JWT. Повторный деплой сохраняет серверную конфигурацию.
+Серверный `backend/.env` ссылается на `/etc/ai-hakaton-backend/backend.env`. В нём заданы параметры существующего PostgreSQL на `127.0.0.1:16649` и адрес API.
 
 API слушает `192.168.3.49:8080`. Swagger доступен по адресу `http://192.168.3.49:8080/docs` с сервера и из сети, у которой есть маршрут к этому IP.
 
-На сервере состояние службы показывает `systemctl status ai-hakaton-backend`, журнал — `journalctl -u ai-hakaton-backend -n 100 --no-pager`.
+Для фонового запуска из каталога `backend` с правами root используйте:
+
+```bash
+runuser -u ai-hakaton-backend -- sh -c 'nohup .venv/bin/python main.py </dev/null >>/var/lib/ai-hakaton-backend/backend.log 2>&1 & echo $! >/var/lib/ai-hakaton-backend/backend.pid'
+```
+
+Для остановки отправьте процессу `SIGTERM` по PID из `/var/lib/ai-hakaton-backend/backend.pid`. После перезагрузки сервера процесс запускается вручную.
 
 ## Данные HESK и вложения
 
@@ -46,13 +55,20 @@ API слушает `192.168.3.49:8080`. Swagger доступен по адрес
 | Метод | Путь | Назначение |
 | --- | --- | --- |
 | POST | `/auth/login` | Принимает `{"username":"admin","password":"admin"}` и устанавливает cookie `access_token` с JWT. |
-| GET | `/tickets` | Возвращает все тикеты в `tickets`, начиная с новых. |
+| GET | `/tickets` | Возвращает все тикеты в `tickets`, начиная с новых. Поля `status`, `priority` и `category` содержат названия из справочников. |
+| GET | `/tickets/statuses` | Возвращает справочник статусов в `statuses`. |
+| GET | `/tickets/priorities` | Возвращает справочник приоритетов в `priorities`. |
+| GET | `/tickets/categories` | Возвращает справочник категорий в `categories`. |
 | POST | `/tickets/{ticket_id}` | Частично изменяет тикет и возвращает его в `ticket`. Для отметки о выполнении отправьте `{"status":3}`. |
 | GET | `/forms` | Возвращает формы в `forms`, включая `fields`, упорядоченные по `position`. |
 | POST | `/forms` | Создаёт форму вместе с полями и возвращает её в `form` со статусом HTTP 201. |
 | POST | `/forms/{form_id}` | Частично изменяет форму и возвращает её в `form`. |
 | GET | `/computers` | Заглушка со списком `computers: []`. |
 | POST | `/computers/{computer_id}/info` | Заглушка запроса к Windows-утилите с `available: false` и `info: null`. |
+
+Каждый справочник возвращает элементы вида `{"id": 3, "name": "Выполнен"}` в порядке возрастания `id`. Для изменения тикета передавайте числовые `id` из справочников. В списке тикетов пустое поле возвращается как `null`, а код без записи в справочнике отображается как `Неизвестно (код)`.
+
+Справочники хранятся в `system_settings` под ключами `ticket_statuses`, `ticket_priorities` и `ticket_categories`. Значение — JSON-объект, где ключи соответствуют числовым кодам, а значения — отображаемым названиям. Инициализация заполняет отсутствующие настройки стандартными статусами и приоритетами HESK и пустым справочником категорий. Категории можно загрузить через `DataService.set_system_setting('ticket_categories', {'4': 'Поддержка'})`, используя реальные коды из HESK. Сохранённые названия применяются при следующем GET-запросе.
 
 Для защищённых методов отправляйте cookie, полученную при входе. При её отсутствии или истечении срока действия API отвечает HTTP 401. При запросах с другого origin того же сайта укажите адрес фронтенда в `API_CORS_ORIGINS` как JSON-массив, например `["http://localhost:5173"]`, и передавайте `credentials: 'include'` в `fetch`. Cookie использует `HttpOnly` и `SameSite=Strict`. Для HTTPS задайте `JWT_COOKIE_SECURE=true`.
 

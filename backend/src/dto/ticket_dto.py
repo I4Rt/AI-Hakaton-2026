@@ -6,7 +6,7 @@ from pydantic import BaseModel, ConfigDict, Field, JsonValue, field_validator
 from .api_core_dto import BaseResponseDTO
 
 
-class TicketCreateDTO(BaseModel):
+class TicketFieldsDTO(BaseModel):
     hesk_id: int | None = None
     trackid: str | None = None
     form_id: UUID | None = None
@@ -15,11 +15,14 @@ class TicketCreateDTO(BaseModel):
     message_html: str | None = None
     u_name: str | None = None
     u_email: str | None = None
+    form_data: dict[str, JsonValue] = Field(default_factory=dict)
+    hesk_data: dict[str, JsonValue] = Field(default_factory=dict)
+
+
+class TicketCreateDTO(TicketFieldsDTO):
     category: int | None = None
     priority: int | None = None
     status: int | None = None
-    form_data: dict[str, JsonValue] = Field(default_factory=dict)
-    hesk_data: dict[str, JsonValue] = Field(default_factory=dict)
 
 
 class TicketDTO(TicketCreateDTO):
@@ -28,6 +31,20 @@ class TicketDTO(TicketCreateDTO):
     id: UUID
     created_at: datetime
     updated_at: datetime
+
+
+class TicketListItemDTO(TicketFieldsDTO):
+    id: UUID
+    created_at: datetime
+    updated_at: datetime
+    category: str | None
+    priority: str | None
+    status: str | None
+
+
+class TicketOptionDTO(BaseModel):
+    id: int
+    name: str
 
 
 class TicketUpdateDTO(BaseModel):
@@ -57,4 +74,16 @@ class TicketResponseDTO(BaseResponseDTO):
 
 
 class TicketListResponseDTO(BaseResponseDTO):
-    tickets: list[TicketDTO]
+    tickets: list[TicketListItemDTO]
+
+
+class TicketStatusesResponseDTO(BaseResponseDTO):
+    statuses: list[TicketOptionDTO]
+
+
+class TicketPrioritiesResponseDTO(BaseResponseDTO):
+    priorities: list[TicketOptionDTO]
+
+
+class TicketCategoriesResponseDTO(BaseResponseDTO):
+    categories: list[TicketOptionDTO]

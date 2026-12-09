@@ -1,6 +1,7 @@
 from uuid import UUID
 
 from sqlalchemy import select, update
+from sqlalchemy.orm import Session
 
 from src.db.models.ticket_model import TicketModel
 from src.dto.ticket_dto import TicketCreateDTO, TicketDTO, TicketUpdateDTO
@@ -17,10 +18,9 @@ class TicketRepo(BaseRepo):
     def get_by_id(self, ticket_id: UUID) -> TicketDTO:
         return self._get(ticket_id, TicketDTO)
 
-    def list_all(self) -> list[TicketDTO]:
+    def list_all(self, session: Session) -> list[TicketDTO]:
         statement = select(TicketModel).order_by(TicketModel.created_at.desc(), TicketModel.id)
-        with self._db_ses_maker.get_session() as session:
-            return [TicketDTO.model_validate(ticket) for ticket in session.scalars(statement)]
+        return [TicketDTO.model_validate(ticket) for ticket in session.scalars(statement)]
 
     def update(self, ticket_id: UUID, data: TicketUpdateDTO) -> TicketDTO:
         changes = data.model_dump(exclude_unset=True)
