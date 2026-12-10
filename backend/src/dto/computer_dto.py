@@ -1,4 +1,4 @@
-from pydantic import BaseModel, JsonValue
+from pydantic import BaseModel
 
 from .api_core_dto import BaseResponseDTO
 
@@ -10,9 +10,3 @@ class ComputerStatusDTO(BaseModel):
 
 class ComputerListResponseDTO(BaseResponseDTO):
     computers: list[ComputerStatusDTO]
-
-
-class ComputerInfoResponseDTO(BaseResponseDTO):
-    computer_id: str
-    available: bool
-    info: dict[str, JsonValue] | None

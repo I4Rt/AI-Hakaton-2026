@@ -22,6 +22,7 @@ from src.clients.versitygw_client import VersityGWClient
 from src.clients.redis_client import RedisClient
 from src.clients.kafka_client import KafkaClient
 from src.clients.diskcache_client import DiskcacheClient
+from src.clients.device_client import DeviceClient
 from src.clients.ollama_client import OllamaClient
 from src.clients.hesk_client import HeskClient
 
@@ -35,6 +36,7 @@ from src.db.repos.ticket_repo import TicketRepo
 from src.services.ai_agent_service import AiAgentService
 from src.services.auth_service import AuthService
 from src.services.data_service import DataService, TICKET_OPTION_DEFAULTS
+from src.services.device_service import DeviceService
 from src.services.hesk_delivery_service import HeskDeliveryService
 
 from loguru import logger
@@ -97,6 +99,8 @@ diskcache_client = DiskcacheClient(
     working_dir = env_config.diskcache_dir
 )
 
+device_client = DeviceClient()
+
 ollama_client = OllamaClient(
     base_url        = env_config.ollama_base_url,
     api_key         = env_config.ollama_api_key,
@@ -139,6 +143,7 @@ auth_service = AuthService(
     secret=env_config.jwt_secret.get_secret_value() if env_config.jwt_secret is not None else None,
     ttl_seconds=env_config.jwt_ttl_seconds,
 )
+device_service = DeviceService(device_client)
 
 # --------------------------------------------------------------------------- #
 # 3. Хронология инициализации                                                  #
@@ -187,6 +192,7 @@ def init_clients():
 
     diskcache_client.on_startup_initialization()
     logger.info('Diskcache client is ready.')
+    device_client.on_startup_initialization()
 
 def init_services():
     """Инициализация сервисов бизнес-логики.
@@ -196,6 +202,7 @@ def init_services():
     data_service.on_startup_initialization()
     ai_agent_service.on_startup_initialization()
     auth_service.on_startup_initialization()
+    device_service.on_startup_initialization()
     if hesk_delivery_service is not None:
         hesk_delivery_service.on_startup_initialization()
     logger.info('Domain services are ready.')
@@ -256,3 +263,6 @@ def get_ai_agent_service() -> AiAgentService:
 
 def get_auth_service() -> AuthService:
     return auth_service
+
+def get_device_service() -> DeviceService:
+    return device_service
