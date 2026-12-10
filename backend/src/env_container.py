@@ -1,6 +1,6 @@
 from pydantic_settings import BaseSettings, SettingsConfigDict
 from pydantic_core import ValidationError
-from pydantic import Field
+from pydantic import Field, SecretStr
 import sys, json
 
 class EnvConfig(BaseSettings):
@@ -20,6 +20,11 @@ class EnvConfig(BaseSettings):
     api_host:str = Field(alias='API_HOST', default='0.0.0.0'  )
     api_port:int = Field(alias='API_PORT', default=8000       )
     api_name:str = Field(alias='API_NAME', default='api'      )
+    api_cors_origins: list[str] = Field(alias='API_CORS_ORIGINS', default_factory=list)
+
+    jwt_secret: SecretStr | None = Field(alias='JWT_SECRET', default=None, min_length=32)
+    jwt_ttl_seconds: int = Field(alias='JWT_TTL_SECONDS', default=3600, gt=0)
+    jwt_cookie_secure: bool = Field(alias='JWT_COOKIE_SECURE', default=False)
 
     # Оркестратор запускает uvicorn программно, флаг reload не применяется.
     api_reload:bool = Field(alias='API_RELOAD', default=False)
@@ -62,11 +67,11 @@ class EnvConfig(BaseSettings):
 try:
     env_config = EnvConfig()
 except ValidationError as e:
-    e_json = json.loads(e.json())
+    e_json = json.loads(e.json(include_input=False))
     for message in e_json:
         print('Error of .env file config:')
         print(f'\t Field: {message["loc"][0]}')
-        print(f'\t Msg: {message["msg"]}, but specified {message["input"]}')
+        print(f'\t Msg: {message["msg"]}')
     sys.exit(1)
 
 __all__ = ['env_config']

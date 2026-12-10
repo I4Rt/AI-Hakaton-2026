@@ -24,13 +24,19 @@ from src.clients.kafka_client import KafkaClient
 from src.clients.diskcache_client import DiskcacheClient
 from src.clients.ollama_client import OllamaClient
 
-from src.services.data_service import DataService
-from src.services.ai_agent_service import AiAgentService
-
 from src.db.db_client import DBEngineHolder, DBSessionMaker
+from src.db.repos.form_field_repo import FormFieldRepo
+from src.db.repos.form_repo import FormRepo
+from src.db.repos.system_setting_repo import SystemSettingRepo
+from src.db.repos.ticket_attachment_repo import TicketAttachmentRepo
+from src.db.repos.ticket_repo import TicketRepo
+from src.services.ai_agent_service import AiAgentService
+from src.services.auth_service import AuthService
+from src.services.data_service import DataService, TICKET_OPTION_DEFAULTS
 
 from loguru import logger
 from redis import Redis
+from sqlalchemy import text
 
 # --------------------------------------------------------------------------- #
 # 1. Компоненты нижнего уровня                                                 #
@@ -47,10 +53,13 @@ db_session_maker = DBSessionMaker(
     engine = db_engine_holder.get_engine()
 )
 
-# Репозитории добавляются сюда и в ORDERED_REPOS.
-# Порядок кортежа — порядок внешних ключей: родительская таблица раньше дочерней.
+form_repo = FormRepo(db_session_maker, db_engine_holder)
+form_field_repo = FormFieldRepo(db_session_maker, db_engine_holder)
+ticket_repo = TicketRepo(db_session_maker, db_engine_holder)
+ticket_attachment_repo = TicketAttachmentRepo(db_session_maker, db_engine_holder)
+system_setting_repo = SystemSettingRepo(db_session_maker, db_engine_holder)
 
-ORDERED_REPOS = ()
+ORDERED_REPOS = (form_repo, form_field_repo, ticket_repo, ticket_attachment_repo, system_setting_repo)
 
 s3_client = VersityGWClient(
     endpoint_url        = env_config.s3_endpoint_url,
@@ -107,11 +116,16 @@ queue_consumer_component = QueueConsumerComponent(
 # DataService, сервис ИИ и прочие сервисы — разные объекты и разные файлы.    #
 # --------------------------------------------------------------------------- #
 
-data_service = DataService()
-
+data_service = DataService(
+    form_repo, form_field_repo, ticket_repo, ticket_attachment_repo, system_setting_repo, db_session_maker,
+)
 ai_agent_service = AiAgentService(
     ollama_client = ollama_client,
     data_service  = data_service,
+)
+auth_service = AuthService(
+    secret=env_config.jwt_secret.get_secret_value() if env_config.jwt_secret is not None else None,
+    ttl_seconds=env_config.jwt_ttl_seconds,
 )
 
 # --------------------------------------------------------------------------- #
@@ -120,14 +134,17 @@ ai_agent_service = AiAgentService(
 
 def init_storage():
     """Создание таблиц в БД (идемпотентно, в порядке внешних ключей)."""
-    for repo in ORDERED_REPOS:
-        repo.create_table()
+    with db_engine_holder.get_engine().begin() as connection:
+        connection.execute(text("SELECT pg_advisory_xact_lock(hashtext('ai_hakaton_storage_schema'))"))
+        for repo in ORDERED_REPOS:
+            repo.create_table(connection)
+        system_setting_repo.add_defaults(connection, TICKET_OPTION_DEFAULTS)
     logger.info('Storage schema is ready.')
 
 def init_clients():
     """Подключение внешних клиентов.
 
-    Postgres обязателен (соединение создаётся при импорте модуля).
+    Postgres обязателен: соединение создаётся при импорте модуля, схема — в init_storage.
     S3, Redis, Kafka и Ollama на старте необязательны: их недоступность пишется
     в лог и не останавливает приложение. Diskcache обязателен.
     """
@@ -166,6 +183,7 @@ def init_services():
     """
     data_service.on_startup_initialization()
     ai_agent_service.on_startup_initialization()
+    auth_service.on_startup_initialization()
     logger.info('Domain services are ready.')
 
 def init_components():
@@ -174,26 +192,26 @@ def init_components():
     Импорт роутеров — только внутри этой функции. Роутер зависит от провайдеров
     этого модуля, импорт на уровне файла создаёт цикл.
     """
+    from fastapi.middleware.cors import CORSMiddleware
+
+    from src.api.auth_router import auth_router
+    from src.api.computer_router import computer_router
     from src.api.errors import register_exception_handlers
+    from src.api.form_router import form_router
+    from src.api.ticket_router import ticket_router
 
     register_exception_handlers(fastapi_component)
 
-    # CORS открыт целиком. allow_origin_regex='.*' отражает Origin
-    # и остаётся совместимым с credentials.
-    from fastapi.middleware.cors import CORSMiddleware
     fastapi_component.add_middleware(
         CORSMiddleware,
-        allow_origin_regex = '.*',
+        allow_origins      = env_config.api_cors_origins,
         allow_credentials  = True,
-        allow_methods      = ['*'],
-        allow_headers      = ['*'],
-        expose_headers     = ['*'],
-        max_age            = 86400,
+        allow_methods      = ['GET', 'POST'],
+        allow_headers      = ['Content-Type'],
     )
-    logger.info('CORS enabled: fully open (all origins/methods/headers, credentials allowed).')
 
     fastapi_component.on_startup_initialization(
-        routers_list = []
+        routers_list = [auth_router, ticket_router, form_router, computer_router]
     )
     queue_consumer_component.on_startup_initialization()
     logger.info('FastAPI component is ready.')
@@ -221,3 +239,6 @@ def get_data_service() -> DataService:
 
 def get_ai_agent_service() -> AiAgentService:
     return ai_agent_service
+
+def get_auth_service() -> AuthService:
+    return auth_service
