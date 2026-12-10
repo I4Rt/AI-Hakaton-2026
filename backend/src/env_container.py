@@ -51,6 +51,12 @@ class EnvConfig(BaseSettings):
     smtp_mail_route:str = Field(alias='SMTP_MAIL_ROUTE', default='/noreply/mail'   )
     smtp_token:str      = Field(alias='SMTP_TOKEN',      default=''                )
 
+    # Ollama. На старте необязателен: недоступность пишется в лог и не останавливает приложение.
+    ollama_base_url:str        = Field(alias='OLLAMA_BASE_URL',        default='http://127.0.0.1:11434')
+    ollama_api_key:str         = Field(alias='OLLAMA_API_KEY',         default=''                      )
+    ollama_model:str           = Field(alias='OLLAMA_MODEL',           default='llama3.2'              )
+    ollama_timeout_seconds:int = Field(alias='OLLAMA_TIMEOUT_SECONDS', default=120                     )
+
     diskcache_dir:str = Field(alias='DISKCACHE_DIR', default='./cache')
 
 try:

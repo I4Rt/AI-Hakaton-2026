@@ -8,7 +8,7 @@
 4. провайдеры (`get_*`) — отдают зависимости в роутеры через `Depends`.
 
 Итоговые init-функции передаются в `app.py`.
-Предметных таблиц, сервисов и роутеров в заготовке нет — их добавляют по `RULES.md`.
+Предметные сервисы добавляются по `RULES.md`: данные и агент — разные объекты.
 `SMTPClient` в старте не создаётся: модуль импортирует `requests`, а этого пакета
 в `requirements.txt` нет. Подключать почту только вместе с зависимостью.
 """
@@ -22,6 +22,10 @@ from src.clients.versitygw_client import VersityGWClient
 from src.clients.redis_client import RedisClient
 from src.clients.kafka_client import KafkaClient
 from src.clients.diskcache_client import DiskcacheClient
+from src.clients.ollama_client import OllamaClient
+
+from src.services.data_service import DataService
+from src.services.ai_agent_service import AiAgentService
 
 from src.db.db_client import DBEngineHolder, DBSessionMaker
 
@@ -80,6 +84,13 @@ diskcache_client = DiskcacheClient(
     working_dir = env_config.diskcache_dir
 )
 
+ollama_client = OllamaClient(
+    base_url        = env_config.ollama_base_url,
+    api_key         = env_config.ollama_api_key,
+    model           = env_config.ollama_model,
+    timeout_seconds = env_config.ollama_timeout_seconds,
+)
+
 fastapi_component = FastApiComponent(
     title = env_config.api_name
 )
@@ -96,6 +107,13 @@ queue_consumer_component = QueueConsumerComponent(
 # DataService, сервис ИИ и прочие сервисы — разные объекты и разные файлы.    #
 # --------------------------------------------------------------------------- #
 
+data_service = DataService()
+
+ai_agent_service = AiAgentService(
+    ollama_client = ollama_client,
+    data_service  = data_service,
+)
+
 # --------------------------------------------------------------------------- #
 # 3. Хронология инициализации                                                  #
 # --------------------------------------------------------------------------- #
@@ -110,7 +128,7 @@ def init_clients():
     """Подключение внешних клиентов.
 
     Postgres обязателен (соединение создаётся при импорте модуля).
-    S3, Redis и Kafka на старте необязательны: их недоступность пишется
+    S3, Redis, Kafka и Ollama на старте необязательны: их недоступность пишется
     в лог и не останавливает приложение. Diskcache обязателен.
     """
     try:
@@ -132,16 +150,23 @@ def init_clients():
     except Exception as e:
         logger.warning(f'Kafka is unavailable, continuing without queue: {e}')
 
+    try:
+        ollama_client.on_startup_initialization()
+        logger.info('Ollama client is ready.')
+    except Exception as e:
+        logger.warning(f'Ollama is unavailable, continuing without model: {e}')
+
     diskcache_client.on_startup_initialization()
     logger.info('Diskcache client is ready.')
 
 def init_services():
     """Инициализация сервисов бизнес-логики.
 
-    Заготовка пустая. У нового сервиса вызывается `on_startup_initialization()`
-    после схемы БД и клиентов.
+    Схема БД и клиенты к этому моменту уже прошли свой старт.
     """
-    logger.info('No domain services registered.')
+    data_service.on_startup_initialization()
+    ai_agent_service.on_startup_initialization()
+    logger.info('Domain services are ready.')
 
 def init_components():
     """Инициализация компонент ядра: обработка ошибок и регистрация роутеров.
@@ -189,7 +214,10 @@ def shutdown_applications():
 # --------------------------------------------------------------------------- #
 # 4. Провайдеры для роутеров                                                   #
 # Один провайдер на сервис. Роутер получает сервис только через Depends.      #
-#                                                                             #
-# def get_data_service() -> DataService:                                      #
-#     return data_service                                                      #
 # --------------------------------------------------------------------------- #
+
+def get_data_service() -> DataService:
+    return data_service
+
+def get_ai_agent_service() -> AiAgentService:
+    return ai_agent_service
