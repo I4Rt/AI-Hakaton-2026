@@ -557,6 +557,7 @@ class AiAgentService(ServiceProtocol):
             ticket = self.data_service.submit_ticket(TicketSubmissionCreateDTO(
                 form_id=form.id,
                 subject=form.class_name,
+                message='\n'.join(f"{field['name']}: {field['value']}" for field in form_data.values()),
                 form_data=form_data,
             ))
         except Exception as error:
