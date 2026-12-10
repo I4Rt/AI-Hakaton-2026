@@ -1,6 +1,6 @@
 from uuid import UUID
 
-from sqlalchemy import select
+from sqlalchemy import Connection, inspect, select, text
 from sqlalchemy.orm import Session
 
 from src.db.models.form_field_model import FormFieldModel
@@ -11,6 +11,17 @@ from .base_repo import BaseRepo
 
 class FormFieldRepo(BaseRepo):
     _model = FormFieldModel
+
+    def create_table(self, connection: Connection | None = None) -> None:
+        if connection is not None:
+            inspector = inspect(connection)
+            if inspector.has_table('form_fields'):
+                columns = {column['name'] for column in inspector.get_columns('form_fields')}
+                if 'name' in columns and 'title' not in columns:
+                    connection.execute(text('ALTER TABLE form_fields RENAME COLUMN name TO title'))
+                if 'description' in columns and 'requirements' not in columns:
+                    connection.execute(text('ALTER TABLE form_fields RENAME COLUMN description TO requirements'))
+        super().create_table(connection)
 
     def create(self, data: FormFieldCreateDTO) -> FormFieldDTO:
         return self._insert(data, FormFieldDTO)

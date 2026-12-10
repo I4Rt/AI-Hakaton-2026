@@ -7,8 +7,7 @@ from .api_core_dto import BaseResponseDTO
 
 
 class FormCreateDTO(BaseModel):
-    title: str
-    requirements: str
+    name: str
 
 
 class FormDTO(FormCreateDTO):
@@ -22,8 +21,8 @@ class FormDTO(FormCreateDTO):
 class FormFieldInputDTO(BaseModel):
     model_config = ConfigDict(extra='forbid')
 
-    name: str
-    description: str
+    title: str
+    requirements: str
     position: int = Field(ge=0, le=2**31 - 1)
 
 
@@ -50,11 +49,10 @@ class FormWithFieldsCreateDTO(FormCreateDTO):
 class FormUpdateDTO(BaseModel):
     model_config = ConfigDict(extra='forbid')
 
-    title: str | None = None
-    requirements: str | None = None
+    name: str | None = None
     fields: list[FormFieldUpdateDTO] | None = None
 
-    @field_validator('title', 'requirements', 'fields')
+    @field_validator('name', 'fields')
     @classmethod
     def reject_null(cls, value):
         if value is None:

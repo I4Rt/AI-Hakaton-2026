@@ -13,6 +13,6 @@ class FormFieldModel(BaseModel):
 
     id = Column(UUID(as_uuid=True), primary_key=True, server_default=func.gen_random_uuid())
     form_id = Column(UUID(as_uuid=True), ForeignKey('forms.id', ondelete='CASCADE'), nullable=False)
-    name = Column(Text, nullable=False)
-    description = Column(Text, nullable=False)
+    title = Column(Text, nullable=False)
+    requirements = Column(Text, nullable=False)
     position = Column(Integer, nullable=False)

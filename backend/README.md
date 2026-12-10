@@ -65,9 +65,9 @@ runuser -u ai-hakaton-backend -- sh -c 'nohup .venv/bin/python main.py </dev/nul
 ### Отправка новых заявок в HESK
 
 [Инструкция для тестового стенда HESK 3.8.0](deploy/hesk/README.md).
-| GET | `/forms` | Возвращает формы в `forms` с `title`, `requirements` и вложенными `fields`, упорядоченными по `position`. |
-| POST | `/forms` | Принимает `title`, `requirements` и необязательные `fields`. Возвращает созданную форму в `form` со статусом HTTP 201. |
-| POST | `/forms/{form_id}` | Частично изменяет `title`, `requirements` и `fields`. Возвращает обновлённую форму в `form`. |
+| GET | `/forms` | Возвращает формы в `forms` с `name` и вложенными `fields`, упорядоченными по `position`. Каждый элемент `fields` содержит `title` и `requirements`. |
+| POST | `/forms` | Принимает `name` и необязательные `fields`. Возвращает созданную форму в `form` со статусом HTTP 201. |
+| POST | `/forms/{form_id}` | Частично изменяет `name` и `fields`. Возвращает обновлённую форму в `form`. |
 | GET | `/computers` | Заглушка со списком `computers: []`. |
 | POST | `/computers/{computer_id}/info` | Возвращает исходный JSON из `GET http://<ip>:50051/diagnostics?format=compact`. `computer_id` — десятичное представление IPv4, например `3232235777` для `192.168.1.1`. Допустимы сети `10.0.0.0/8`, `172.16.0.0/12` и `192.168.0.0/16`. Некорректный ID даёт `422`, адрес вне этих сетей — `403`, сбой запроса к устройству — `502`. |
 
@@ -84,7 +84,7 @@ runuser -u ai-hakaton-backend -- sh -c 'nohup .venv/bin/python main.py </dev/nul
 ```json
 {
   "name": "Запрос доступа",
-  "fields": [{"name": "Система", "description": "Название системы", "position": 0}]
+  "fields": [{"title": "Система", "requirements": "Название системы", "position": 0}]
 }
 ```
 
