@@ -100,7 +100,7 @@ class DataService(ServiceProtocol):
 
     def create_form_with_fields(self, data: FormWithFieldsCreateDTO) -> FormWithFieldsDTO:
         with self._storage(), self._db_session_maker.get_session() as session:
-            form = self._forms.create_in_session(session, data.name)
+            form = self._forms.create_in_session(session, data.name, data.description)
             self._fields.add_fields(session, form.id, data.fields)
             fields = self._fields.list_by_forms(session, [form.id])
             result = FormWithFieldsDTO(**form.model_dump(), fields=fields)
@@ -109,13 +109,27 @@ class DataService(ServiceProtocol):
 
     def update_form(self, form_id: UUID, data: FormUpdateDTO) -> FormWithFieldsDTO:
         with self._storage(), self._db_session_maker.get_session() as session:
-            form = self._forms.update(session, form_id, data.name, fields_changed=data.fields is not None)
+            form = self._forms.update(
+                session,
+                form_id,
+                data.name,
+                data.description,
+                fields_changed=data.fields is not None,
+            )
             if data.fields is not None:
                 self._fields.replace_fields(session, form.id, data.fields)
             fields = self._fields.list_by_forms(session, [form.id])
             result = FormWithFieldsDTO(**form.model_dump(), fields=fields)
         logger.info(f'Form {form.id} updated.')
         return result
+
+    def transfer_outside(self, ticket_id: UUID) -> None:
+        """Заглушка внешней отправки уже сохранённой заявки.
+
+        Сбой этого метода не удаляет заявку и не создаёт её повторно:
+        запись в БД к этому моменту уже зафиксирована вызывающим кодом.
+        """
+        logger.debug(f'Отправляю форму во внешнюю систему: {ticket_id}')
 
     def create_ticket(self, data: TicketCreateDTO) -> TicketDTO:
         with self._storage():

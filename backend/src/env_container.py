@@ -57,10 +57,29 @@ class EnvConfig(BaseSettings):
     smtp_token:str      = Field(alias='SMTP_TOKEN',      default=''                )
 
     # Ollama. На старте необязателен: недоступность пишется в лог и не останавливает приложение.
+    # Адрес и модель задаются окружением. Адрес удалённого сервера прототипа сюда не подставляется.
     ollama_base_url:str        = Field(alias='OLLAMA_BASE_URL',        default='http://127.0.0.1:11434')
     ollama_api_key:str         = Field(alias='OLLAMA_API_KEY',         default=''                      )
     ollama_model:str           = Field(alias='OLLAMA_MODEL',           default='llama3.2'              )
-    ollama_timeout_seconds:int = Field(alias='OLLAMA_TIMEOUT_SECONDS', default=120                     )
+    ollama_timeout_seconds:int = Field(alias='OLLAMA_TIMEOUT_SECONDS', default=60                      )
+    ollama_probe_timeout_seconds:float = Field(alias='OLLAMA_PROBE_TIMEOUT_SECONDS', default=5.0, gt=0)
+    ollama_temperature:float   = Field(alias='OLLAMA_TEMPERATURE',     default=0.0                     )
+    ollama_num_ctx:int         = Field(alias='OLLAMA_NUM_CTX',          default=4096, gt=0              )
+    ollama_num_predict:int     = Field(alias='OLLAMA_NUM_PREDICT',      default=512, gt=0               )
+    ollama_keep_alive:str      = Field(alias='OLLAMA_KEEP_ALIVE',       default='30m'                   )
+    ollama_think:bool          = Field(alias='OLLAMA_THINK',            default=False                   )
+    ollama_max_concurrent:int  = Field(alias='OLLAMA_MAX_CONCURRENT',   default=2, gt=0                 )
+
+    # Диалог заполнения заявки. История в этих полях не хранится.
+    ai_max_retries:int = Field(alias='AI_MAX_RETRIES', default=2, ge=0)
+    ai_max_stagnation_iterations:int = Field(alias='AI_MAX_STAGNATION_ITERATIONS', default=3, gt=0)
+    ai_max_classification_iterations:int = Field(alias='AI_MAX_CLASSIFICATION_ITERATIONS', default=15, gt=0)
+    ai_max_field_iterations:int = Field(alias='AI_MAX_FIELD_ITERATIONS', default=15, gt=0)
+    ai_debug:bool = Field(alias='AI_DEBUG', default=True)
+
+    # Транспорт WebSocket-диалога.
+    chat_max_message_chars:int = Field(alias='CHAT_MAX_MESSAGE_CHARS', default=8000, gt=0)
+    chat_idle_timeout_seconds:float = Field(alias='CHAT_IDLE_TIMEOUT_SECONDS', default=600.0, gt=0)
 
     diskcache_dir:str = Field(alias='DISKCACHE_DIR', default='./cache')
 
