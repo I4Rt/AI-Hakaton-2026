@@ -23,16 +23,19 @@ from src.clients.redis_client import RedisClient
 from src.clients.kafka_client import KafkaClient
 from src.clients.diskcache_client import DiskcacheClient
 from src.clients.ollama_client import OllamaClient
+from src.clients.hesk_client import HeskClient
 
 from src.db.db_client import DBEngineHolder, DBSessionMaker
 from src.db.repos.form_field_repo import FormFieldRepo
 from src.db.repos.form_repo import FormRepo
+from src.db.repos.hesk_delivery_repo import HeskDeliveryRepo
 from src.db.repos.system_setting_repo import SystemSettingRepo
 from src.db.repos.ticket_attachment_repo import TicketAttachmentRepo
 from src.db.repos.ticket_repo import TicketRepo
 from src.services.ai_agent_service import AiAgentService
 from src.services.auth_service import AuthService
 from src.services.data_service import DataService, TICKET_OPTION_DEFAULTS
+from src.services.hesk_delivery_service import HeskDeliveryService
 
 from loguru import logger
 from redis import Redis
@@ -58,8 +61,9 @@ form_field_repo = FormFieldRepo(db_session_maker, db_engine_holder)
 ticket_repo = TicketRepo(db_session_maker, db_engine_holder)
 ticket_attachment_repo = TicketAttachmentRepo(db_session_maker, db_engine_holder)
 system_setting_repo = SystemSettingRepo(db_session_maker, db_engine_holder)
+hesk_delivery_repo = HeskDeliveryRepo(db_session_maker, db_engine_holder)
 
-ORDERED_REPOS = (form_repo, form_field_repo, ticket_repo, ticket_attachment_repo, system_setting_repo)
+ORDERED_REPOS = (form_repo, form_field_repo, ticket_repo, ticket_attachment_repo, system_setting_repo, hesk_delivery_repo)
 
 s3_client = VersityGWClient(
     endpoint_url        = env_config.s3_endpoint_url,
@@ -104,12 +108,6 @@ fastapi_component = FastApiComponent(
     title = env_config.api_name
 )
 
-# Фоновые единицы работы передаются сюда кортежами (имя, callable() -> bool).
-# Сам цикл живёт в QueueConsumerComponent — его не правят под конкретную очередь.
-queue_consumer_component = QueueConsumerComponent(
-    units = []
-)
-
 # --------------------------------------------------------------------------- #
 # 2. Сервисы                                                                   #
 # Сервис собирается здесь композицией клиентов и репозиториев.                #
@@ -118,6 +116,20 @@ queue_consumer_component = QueueConsumerComponent(
 
 data_service = DataService(
     form_repo, form_field_repo, ticket_repo, ticket_attachment_repo, system_setting_repo, db_session_maker,
+    hesk_delivery_repo=hesk_delivery_repo if env_config.hesk_bridge_url else None,
+)
+hesk_delivery_service = (
+    HeskDeliveryService(
+        HeskClient(
+            env_config.hesk_bridge_url, env_config.hesk_bridge_token.get_secret_value(),
+            env_config.hesk_timeout_seconds,
+        ),
+        hesk_delivery_repo, ticket_repo, db_session_maker,
+    )
+    if env_config.hesk_bridge_url else None
+)
+queue_consumer_component = QueueConsumerComponent(
+    units=[('hesk_delivery', hesk_delivery_service.deliver_next)] if hesk_delivery_service else [],
 )
 ai_agent_service = AiAgentService(
     ollama_client = ollama_client,
@@ -184,6 +196,8 @@ def init_services():
     data_service.on_startup_initialization()
     ai_agent_service.on_startup_initialization()
     auth_service.on_startup_initialization()
+    if hesk_delivery_service is not None:
+        hesk_delivery_service.on_startup_initialization()
     logger.info('Domain services are ready.')
 
 def init_components():

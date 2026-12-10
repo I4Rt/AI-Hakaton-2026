@@ -56,10 +56,15 @@ runuser -u ai-hakaton-backend -- sh -c 'nohup .venv/bin/python main.py </dev/nul
 | --- | --- | --- |
 | POST | `/auth/login` | Принимает `{"username":"admin","password":"admin"}` и устанавливает cookie `access_token` с JWT. |
 | GET | `/tickets` | Возвращает все тикеты в `tickets`, начиная с новых. Поля `status`, `priority` и `category` содержат названия из справочников. |
+| POST | `/tickets` | Создаёт заявку и возвращает её в `ticket` с кодом 201. При включённой интеграции ставит заявку в очередь отправки в HESK. |
 | GET | `/tickets/statuses` | Возвращает справочник статусов в `statuses`. |
 | GET | `/tickets/priorities` | Возвращает справочник приоритетов в `priorities`. |
 | GET | `/tickets/categories` | Возвращает справочник категорий в `categories`. |
 | POST | `/tickets/{ticket_id}` | Частично изменяет тикет и возвращает его в `ticket`. Для отметки о выполнении отправьте `{"status":3}`. |
+
+### Отправка новых заявок в HESK
+
+[Инструкция для тестового стенда HESK 3.8.0](deploy/hesk/README.md).
 | GET | `/forms` | Возвращает формы в `forms` с `title`, `requirements` и вложенными `fields`, упорядоченными по `position`. |
 | POST | `/forms` | Принимает `title`, `requirements` и необязательные `fields`. Возвращает созданную форму в `form` со статусом HTTP 201. |
 | POST | `/forms/{form_id}` | Частично изменяет `title`, `requirements` и `fields`. Возвращает обновлённую форму в `form`. |

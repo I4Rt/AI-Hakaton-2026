@@ -6,9 +6,9 @@ from pydantic import BaseModel, ConfigDict, Field, JsonValue, field_validator
 from .api_core_dto import BaseResponseDTO
 
 
-class TicketFieldsDTO(BaseModel):
-    hesk_id: int | None = None
-    trackid: str | None = None
+class TicketSubmissionDTO(BaseModel):
+    model_config = ConfigDict(extra='forbid')
+
     form_id: UUID | None = None
     subject: str
     message: str | None = None
@@ -16,7 +16,20 @@ class TicketFieldsDTO(BaseModel):
     u_name: str | None = None
     u_email: str | None = None
     form_data: dict[str, JsonValue] = Field(default_factory=dict)
+
+
+class TicketFieldsDTO(TicketSubmissionDTO):
+    model_config = ConfigDict(extra='ignore')
+
+    hesk_id: int | None = None
+    trackid: str | None = None
     hesk_data: dict[str, JsonValue] = Field(default_factory=dict)
+
+
+class TicketSubmissionCreateDTO(TicketSubmissionDTO):
+    category: int | None = None
+    priority: int | None = None
+    status: int | None = None
 
 
 class TicketCreateDTO(TicketFieldsDTO):

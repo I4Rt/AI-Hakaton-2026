@@ -4,6 +4,7 @@ from typing import TypeVar
 from pydantic import BaseModel as DTO
 from sqlalchemy import Connection, inspect, text
 from sqlalchemy.exc import IntegrityError
+from sqlalchemy.orm import Session
 from sqlalchemy.schema import CreateColumn
 from sqlalchemy.sql.sqltypes import Enum as EnumType
 from loguru import logger
@@ -79,10 +80,13 @@ class BaseRepo(RepoProtocol):
 
     def _insert(self, data: DTO, result_type: type[ResultDTO]) -> ResultDTO:
         with self._write_session() as session:
-            entity = self._model(**data.model_dump())
-            session.add(entity)
-            session.flush()
-            return result_type.model_validate(entity)
+            return self._insert_in_session(session, data, result_type)
+
+    def _insert_in_session(self, session: Session, data: DTO, result_type: type[ResultDTO]) -> ResultDTO:
+        entity = self._model(**data.model_dump())
+        session.add(entity)
+        session.flush()
+        return result_type.model_validate(entity)
 
     def _get(self, key: object, result_type: type[ResultDTO]) -> ResultDTO:
         with self._db_ses_maker.get_session() as session:

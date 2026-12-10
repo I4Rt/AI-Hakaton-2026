@@ -62,6 +62,10 @@ class EnvConfig(BaseSettings):
     ollama_model:str           = Field(alias='OLLAMA_MODEL',           default='llama3.2'              )
     ollama_timeout_seconds:int = Field(alias='OLLAMA_TIMEOUT_SECONDS', default=120                     )
 
+    hesk_bridge_url: str = Field(alias='HESK_BRIDGE_URL', default='')
+    hesk_bridge_token: SecretStr = Field(alias='HESK_BRIDGE_TOKEN', default=SecretStr(''))
+    hesk_timeout_seconds: float = Field(alias='HESK_TIMEOUT_SECONDS', default=10, gt=0, le=60)
+
     diskcache_dir:str = Field(alias='DISKCACHE_DIR', default='./cache')
 
 try:

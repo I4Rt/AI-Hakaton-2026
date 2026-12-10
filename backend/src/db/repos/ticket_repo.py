@@ -15,6 +15,15 @@ class TicketRepo(BaseRepo):
     def create(self, data: TicketCreateDTO) -> TicketDTO:
         return self._insert(data, TicketDTO)
 
+    def create_in_session(self, session: Session, data: TicketCreateDTO) -> TicketDTO:
+        return self._insert_in_session(session, data, TicketDTO)
+
+    def set_hesk_reference(self, session: Session, ticket_id: UUID, hesk_id: int, trackid: str) -> None:
+        session.execute(
+            update(TicketModel).where(TicketModel.id == ticket_id)
+            .values(hesk_id=hesk_id, trackid=trackid)
+        )
+
     def get_by_id(self, ticket_id: UUID) -> TicketDTO:
         return self._get(ticket_id, TicketDTO)
 

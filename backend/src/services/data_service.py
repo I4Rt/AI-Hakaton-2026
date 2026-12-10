@@ -9,9 +9,11 @@ from pydantic import JsonValue, TypeAdapter, ValidationError
 from sqlalchemy.exc import DataError, SQLAlchemyError
 from sqlalchemy.orm import Session
 
+from src.clients.hesk_client import MAX_HESK_BODY_BYTES, encode_hesk_payload
 from src.db.db_client import DBSessionMaker
 from src.db.repos.form_field_repo import FormFieldRepo
 from src.db.repos.form_repo import FormRepo
+from src.db.repos.hesk_delivery_repo import HeskDeliveryRepo
 from src.db.repos.repo_protocol import RepoProtocol
 from src.db.repos.system_setting_repo import SystemSettingRepo
 from src.db.repos.ticket_attachment_repo import TicketAttachmentRepo
@@ -22,9 +24,12 @@ from src.dto.form_dto import (
 )
 from src.dto.system_setting_dto import SystemSettingDTO
 from src.dto.ticket_attachment_dto import TicketAttachmentCreateDTO, TicketAttachmentDTO
-from src.dto.ticket_dto import TicketCreateDTO, TicketDTO, TicketListItemDTO, TicketOptionDTO, TicketUpdateDTO
+from src.dto.ticket_dto import (
+    TicketCreateDTO, TicketDTO, TicketListItemDTO, TicketOptionDTO, TicketSubmissionCreateDTO, TicketUpdateDTO,
+)
 from src.tools.hesk_ticket import ticket_from_hesk, ticket_to_hesk
 
+from .hesk_delivery_service import build_hesk_payload
 from .service_protocol import ServiceProtocol
 
 
@@ -61,6 +66,7 @@ class DataService(ServiceProtocol):
         ticket_attachment_repo: TicketAttachmentRepo,
         system_setting_repo: SystemSettingRepo,
         db_session_maker: DBSessionMaker,
+        hesk_delivery_repo: HeskDeliveryRepo | None = None,
     ):
         self._forms = form_repo
         self._fields = form_field_repo
@@ -68,6 +74,7 @@ class DataService(ServiceProtocol):
         self._attachments = ticket_attachment_repo
         self._settings = system_setting_repo
         self._db_session_maker = db_session_maker
+        self._hesk_deliveries = hesk_delivery_repo
 
     def on_startup_initialization(self) -> None:
         logger.info('DataService: initialized.')
@@ -126,6 +133,22 @@ class DataService(ServiceProtocol):
     def create_ticket(self, data: TicketCreateDTO) -> TicketDTO:
         with self._storage():
             return self._tickets.create(data)
+
+    def submit_ticket(self, submission: TicketSubmissionCreateDTO) -> TicketDTO:
+        data = TicketCreateDTO(**submission.model_dump())
+        if self._hesk_deliveries is None:
+            return self.create_ticket(data)
+        with self._storage(), self._db_session_maker.get_session() as session:
+            ticket = self._tickets.create_in_session(session, data)
+            payload = build_hesk_payload(ticket)
+            try:
+                body = encode_hesk_payload(payload)
+            except ValueError as exc:
+                raise self.ValidationException('Ticket contains data that cannot be sent as JSON') from exc
+            if len(body) > MAX_HESK_BODY_BYTES:
+                raise self.ValidationException('Ticket exceeds the HESK bridge request size limit')
+            self._hesk_deliveries.enqueue(session, ticket.id, payload)
+            return ticket
 
     def get_ticket(self, ticket_id: UUID) -> TicketDTO:
         with self._storage():

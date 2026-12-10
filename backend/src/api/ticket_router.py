@@ -1,13 +1,13 @@
 from typing import Annotated
 from uuid import UUID
 
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, status
 
 from src.api.auth import get_current_user
 from src.depends import get_data_service
 from src.dto.ticket_dto import (
     TicketCategoriesResponseDTO, TicketListResponseDTO, TicketPrioritiesResponseDTO,
-    TicketResponseDTO, TicketStatusesResponseDTO, TicketUpdateDTO,
+    TicketResponseDTO, TicketStatusesResponseDTO, TicketSubmissionCreateDTO, TicketUpdateDTO,
 )
 from src.services.data_service import DataService
 
@@ -18,6 +18,15 @@ ticket_router = APIRouter(prefix='/tickets', tags=['Тикеты'], dependencies
 @ticket_router.get('')
 def list_tickets(service: Annotated[DataService, Depends(get_data_service)]) -> TicketListResponseDTO:
     return TicketListResponseDTO(route='/tickets', success=True, tickets=service.list_tickets())
+
+
+@ticket_router.post('', status_code=status.HTTP_201_CREATED)
+def create_ticket(
+    data: TicketSubmissionCreateDTO,
+    service: Annotated[DataService, Depends(get_data_service)],
+) -> TicketResponseDTO:
+    ticket = service.submit_ticket(data)
+    return TicketResponseDTO(route='/tickets', success=True, ticket=ticket)
 
 
 @ticket_router.get('/statuses')
