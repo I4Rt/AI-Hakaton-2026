@@ -302,8 +302,8 @@ class AiAgentService(ServiceProtocol):
         return suitable, None
 
     def _form_definition(self, form: FormWithFieldsDTO) -> FormDefinitionDTO | None:
-        if not form.name.strip():
-            logger.warning(f'AiAgentService: form {form.id} has an empty name')
+        if not form.title.strip():
+            logger.warning(f'AiAgentService: form {form.id} has an empty title')
             return None
         ordered = sorted(form.fields, key=lambda item: (item.position, str(item.id)))
         fields: list[FieldDefinitionDTO] = []
@@ -323,8 +323,8 @@ class AiAgentService(ServiceProtocol):
             return None
         return FormDefinitionDTO(
             id=form.id,
-            class_name=form.name,
-            description=form.description,
+            class_name=form.title,
+            description=form.requirements,
             fields=fields,
         )
 

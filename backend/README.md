@@ -60,9 +60,9 @@ runuser -u ai-hakaton-backend -- sh -c 'nohup .venv/bin/python main.py </dev/nul
 | GET | `/tickets/priorities` | Возвращает справочник приоритетов в `priorities`. |
 | GET | `/tickets/categories` | Возвращает справочник категорий в `categories`. |
 | POST | `/tickets/{ticket_id}` | Частично изменяет тикет и возвращает его в `ticket`. Для отметки о выполнении отправьте `{"status":3}`. |
-| GET | `/forms` | Возвращает формы в `forms`, включая `fields`, упорядоченные по `position`. |
-| POST | `/forms` | Создаёт форму вместе с полями и возвращает её в `form` со статусом HTTP 201. |
-| POST | `/forms/{form_id}` | Частично изменяет форму и возвращает её в `form`. |
+| GET | `/forms` | Возвращает формы в `forms` с `title`, `requirements` и вложенными `fields`, упорядоченными по `position`. |
+| POST | `/forms` | Принимает `title`, `requirements` и необязательные `fields`. Возвращает созданную форму в `form` со статусом HTTP 201. |
+| POST | `/forms/{form_id}` | Частично изменяет `title`, `requirements` и `fields`. Возвращает обновлённую форму в `form`. |
 | GET | `/computers` | Заглушка со списком `computers: []`. |
 | POST | `/computers/{computer_id}/info` | Заглушка запроса к Windows-утилите с `available: false` и `info: null`. |
 
@@ -78,7 +78,8 @@ runuser -u ai-hakaton-backend -- sh -c 'nohup .venv/bin/python main.py </dev/nul
 
 ```json
 {
-  "name": "Запрос доступа",
+  "title": "Запрос доступа",
+  "requirements": "Кому и к какой системе нужен доступ",
   "fields": [{"name": "Система", "description": "Название системы", "position": 0}]
 }
 ```

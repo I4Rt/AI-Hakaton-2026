@@ -1,6 +1,6 @@
 from uuid import UUID
 
-from sqlalchemy import func, select
+from sqlalchemy import Connection, func, inspect, select, text
 from sqlalchemy.orm import Session
 
 from src.db.models.form_model import FormModel
@@ -12,6 +12,18 @@ from .base_repo import BaseRepo
 class FormRepo(BaseRepo):
     _model = FormModel
 
+    def create_table(self, connection: Connection | None = None) -> None:
+        # Rename legacy columns before the base repository adds missing ones.
+        if connection is not None:
+            inspector = inspect(connection)
+            if inspector.has_table('forms'):
+                columns = {column['name'] for column in inspector.get_columns('forms')}
+                if 'name' in columns and 'title' not in columns:
+                    connection.execute(text('ALTER TABLE forms RENAME COLUMN name TO title'))
+                if 'description' in columns and 'requirements' not in columns:
+                    connection.execute(text('ALTER TABLE forms RENAME COLUMN description TO requirements'))
+        super().create_table(connection)
+
     def create(self, data: FormCreateDTO) -> FormDTO:
         return self._insert(data, FormDTO)
 
@@ -22,8 +34,8 @@ class FormRepo(BaseRepo):
         statement = select(FormModel).order_by(FormModel.created_at, FormModel.id)
         return [FormDTO.model_validate(form) for form in session.scalars(statement)]
 
-    def create_in_session(self, session: Session, name: str, description: str) -> FormDTO:
-        form = FormModel(name=name, description=description)
+    def create_in_session(self, session: Session, title: str, requirements: str) -> FormDTO:
+        form = FormModel(title=title, requirements=requirements)
         session.add(form)
         session.flush()
         return FormDTO.model_validate(form)
@@ -32,18 +44,19 @@ class FormRepo(BaseRepo):
         self,
         session: Session,
         form_id: UUID,
-        name: str | None,
-        description: str | None,
+        *,
+        title: str | None,
+        requirements: str | None,
         fields_changed: bool,
     ) -> FormDTO:
         form = session.get(FormModel, form_id, with_for_update=True)
         if form is None:
             raise self.EntityNotFoundException(f'Form {form_id} does not exist')
-        if name is not None:
-            form.name = name
-        if description is not None:
-            form.description = description
-        if name is not None or description is not None or fields_changed:
+        if title is not None:
+            form.title = title
+        if requirements is not None:
+            form.requirements = requirements
+        if title is not None or requirements is not None or fields_changed:
             form.updated_at = func.now()
         session.flush()
         return FormDTO.model_validate(form)

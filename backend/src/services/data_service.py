@@ -100,7 +100,7 @@ class DataService(ServiceProtocol):
 
     def create_form_with_fields(self, data: FormWithFieldsCreateDTO) -> FormWithFieldsDTO:
         with self._storage(), self._db_session_maker.get_session() as session:
-            form = self._forms.create_in_session(session, data.name, data.description)
+            form = self._forms.create_in_session(session, title=data.title, requirements=data.requirements)
             self._fields.add_fields(session, form.id, data.fields)
             fields = self._fields.list_by_forms(session, [form.id])
             result = FormWithFieldsDTO(**form.model_dump(), fields=fields)
@@ -112,8 +112,8 @@ class DataService(ServiceProtocol):
             form = self._forms.update(
                 session,
                 form_id,
-                data.name,
-                data.description,
+                title=data.title,
+                requirements=data.requirements,
                 fields_changed=data.fields is not None,
             )
             if data.fields is not None:
