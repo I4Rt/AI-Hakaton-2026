@@ -27,6 +27,9 @@ class TicketRepo(BaseRepo):
     def get_by_id(self, ticket_id: UUID) -> TicketDTO:
         return self._get(ticket_id, TicketDTO)
 
+    def delete(self, session: Session, ticket_id: UUID) -> None:
+        self._delete(session, ticket_id)
+
     def list_all(self, session: Session) -> list[TicketDTO]:
         statement = select(TicketModel).order_by(TicketModel.created_at.desc(), TicketModel.id)
         return [TicketDTO.model_validate(ticket) for ticket in session.scalars(statement)]

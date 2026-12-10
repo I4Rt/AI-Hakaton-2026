@@ -240,7 +240,7 @@ def init_components():
         CORSMiddleware,
         allow_origins      = env_config.api_cors_origins,
         allow_credentials  = True,
-        allow_methods      = ['GET', 'POST'],
+        allow_methods      = ['GET', 'POST', 'DELETE'],
         allow_headers      = ['Content-Type'],
     )
 

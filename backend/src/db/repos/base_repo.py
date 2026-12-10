@@ -2,7 +2,7 @@ from contextlib import contextmanager
 from typing import TypeVar
 
 from pydantic import BaseModel as DTO
-from sqlalchemy import Connection, inspect, text
+from sqlalchemy import Connection, delete, inspect, text
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 from sqlalchemy.schema import CreateColumn
@@ -94,3 +94,8 @@ class BaseRepo(RepoProtocol):
             if entity is None:
                 raise self.EntityNotFoundException(f'{self._model.__tablename__}: {key} does not exist')
             return result_type.model_validate(entity)
+
+    def _delete(self, session: Session, key: object) -> None:
+        statement = delete(self._model).where(self._model.id == key).returning(self._model.id)
+        if session.scalar(statement) is None:
+            raise self.EntityNotFoundException(f'{self._model.__tablename__}: {key} does not exist')

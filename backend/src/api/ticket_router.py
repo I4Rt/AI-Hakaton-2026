@@ -5,6 +5,7 @@ from fastapi import APIRouter, Depends, status
 
 from src.api.auth import get_current_user
 from src.depends import get_data_service
+from src.dto.api_core_dto import BaseResponseDTO
 from src.dto.ticket_dto import (
     TicketCategoriesResponseDTO, TicketListResponseDTO, TicketPrioritiesResponseDTO,
     TicketResponseDTO, TicketStatusesResponseDTO, TicketSubmissionCreateDTO, TicketUpdateDTO,
@@ -56,3 +57,12 @@ def update_ticket(
 ) -> TicketResponseDTO:
     ticket = service.update_ticket(ticket_id, data)
     return TicketResponseDTO(route='/tickets/{ticket_id}', success=True, ticket=ticket)
+
+
+@ticket_router.delete('/{ticket_id}')
+def delete_ticket(
+    ticket_id: UUID,
+    service: Annotated[DataService, Depends(get_data_service)],
+) -> BaseResponseDTO:
+    service.delete_ticket(ticket_id)
+    return BaseResponseDTO(route='/tickets/{ticket_id}', success=True)

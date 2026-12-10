@@ -127,6 +127,10 @@ class DataService(ServiceProtocol):
         logger.info(f'Form {form.id} updated.')
         return result
 
+    def delete_form(self, form_id: UUID) -> None:
+        with self._storage(), self._db_session_maker.get_session() as session:
+            self._forms.delete(session, form_id)
+
     def create_ticket(self, data: TicketCreateDTO) -> TicketDTO:
         with self._storage():
             return self._tickets.create(data)
@@ -197,6 +201,13 @@ class DataService(ServiceProtocol):
             ticket = self._tickets.update(ticket_id, data)
         logger.info(f'Ticket {ticket_id} updated.')
         return ticket
+
+    def delete_ticket(self, ticket_id: UUID) -> None:
+        with self._storage(), self._db_session_maker.get_session() as session:
+            if self._hesk_deliveries is not None:
+                # The HESK worker locks the delivery row before updating the ticket.
+                self._hesk_deliveries.complete(session, ticket_id)
+            self._tickets.delete(session, ticket_id)
 
     def import_hesk_ticket(
         self,

@@ -48,6 +48,11 @@ T = TypeVar('T', bound=BaseModel)
 
 OPENING_MESSAGE = 'Опишите вашу проблему.'
 
+_REQUESTER_NAME_FIELDS = frozenset({
+    'имя', 'имя пользователя', 'фио', 'ф.и.о.', 'полное имя',
+    'имя и фамилия', 'фамилия и имя', 'name', 'full name', 'customer name',
+})
+
 STAGNATION_NOTE = (
     'Нет прогресса: тот же вопрос уже задавался.\n'
     'Учти последний ответ пользователя.\n'
@@ -553,11 +558,17 @@ class AiAgentService(ServiceProtocol):
             return self._fail(state, 'field_limit', _ERROR_TEXT['field_limit'])
         form = self._selected_form(state)
         form_data = self._form_data(state)
+        requester_name = next((
+            field['value']
+            for field in form_data.values()
+            if normalize_progress_text(field['name']) in _REQUESTER_NAME_FIELDS
+        ), None)
         try:
             ticket = self.data_service.submit_ticket(TicketSubmissionCreateDTO(
                 form_id=form.id,
                 subject=form.class_name,
                 message='\n'.join(f"{field['name']}: {field['value']}" for field in form_data.values()),
+                u_name=requester_name,
                 form_data=form_data,
             ))
         except Exception as error:

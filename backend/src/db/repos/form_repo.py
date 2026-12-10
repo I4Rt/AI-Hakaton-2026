@@ -31,6 +31,9 @@ class FormRepo(BaseRepo):
     def get_by_id(self, form_id: UUID) -> FormDTO:
         return self._get(form_id, FormDTO)
 
+    def delete(self, session: Session, form_id: UUID) -> None:
+        self._delete(session, form_id)
+
     def list_all(self, session: Session) -> list[FormDTO]:
         statement = select(FormModel).order_by(FormModel.created_at, FormModel.id)
         return [FormDTO.model_validate(form) for form in session.scalars(statement)]

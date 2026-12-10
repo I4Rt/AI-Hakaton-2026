@@ -28,7 +28,7 @@ class TicketFieldsDTO(TicketSubmissionDTO):
 
 class TicketSubmissionCreateDTO(TicketSubmissionDTO):
     category: int | None = None
-    priority: int | None = None
+    priority: int | None = 2
     status: int | None = None
 
 
