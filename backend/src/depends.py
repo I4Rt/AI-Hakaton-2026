@@ -8,6 +8,7 @@
 4. провайдеры (`get_*`) — отдают зависимости в роутеры через `Depends`.
 
 Итоговые init-функции передаются в `app.py`.
+Предметные сервисы добавляются по `RULES.md`: данные и агент — разные объекты.
 `SMTPClient` в старте не создаётся: модуль импортирует `requests`, а этого пакета
 в `requirements.txt` нет. Подключать почту только вместе с зависимостью.
 """
@@ -21,6 +22,7 @@ from src.clients.versitygw_client import VersityGWClient
 from src.clients.redis_client import RedisClient
 from src.clients.kafka_client import KafkaClient
 from src.clients.diskcache_client import DiskcacheClient
+from src.clients.ollama_client import OllamaClient
 
 from src.db.db_client import DBEngineHolder, DBSessionMaker
 from src.db.repos.form_field_repo import FormFieldRepo
@@ -28,6 +30,7 @@ from src.db.repos.form_repo import FormRepo
 from src.db.repos.system_setting_repo import SystemSettingRepo
 from src.db.repos.ticket_attachment_repo import TicketAttachmentRepo
 from src.db.repos.ticket_repo import TicketRepo
+from src.services.ai_agent_service import AiAgentService
 from src.services.auth_service import AuthService
 from src.services.data_service import DataService, TICKET_OPTION_DEFAULTS
 
@@ -90,6 +93,13 @@ diskcache_client = DiskcacheClient(
     working_dir = env_config.diskcache_dir
 )
 
+ollama_client = OllamaClient(
+    base_url        = env_config.ollama_base_url,
+    api_key         = env_config.ollama_api_key,
+    model           = env_config.ollama_model,
+    timeout_seconds = env_config.ollama_timeout_seconds,
+)
+
 fastapi_component = FastApiComponent(
     title = env_config.api_name
 )
@@ -108,6 +118,10 @@ queue_consumer_component = QueueConsumerComponent(
 
 data_service = DataService(
     form_repo, form_field_repo, ticket_repo, ticket_attachment_repo, system_setting_repo, db_session_maker,
+)
+ai_agent_service = AiAgentService(
+    ollama_client = ollama_client,
+    data_service  = data_service,
 )
 auth_service = AuthService(
     secret=env_config.jwt_secret.get_secret_value() if env_config.jwt_secret is not None else None,
@@ -130,8 +144,8 @@ def init_storage():
 def init_clients():
     """Подключение внешних клиентов.
 
-    Подключение к PostgreSQL проверяется на этапе init_storage.
-    S3, Redis и Kafka на старте необязательны: их недоступность пишется
+    Postgres обязателен: соединение создаётся при импорте модуля, схема — в init_storage.
+    S3, Redis, Kafka и Ollama на старте необязательны: их недоступность пишется
     в лог и не останавливает приложение. Diskcache обязателен.
     """
     try:
@@ -153,13 +167,24 @@ def init_clients():
     except Exception as e:
         logger.warning(f'Kafka is unavailable, continuing without queue: {e}')
 
+    try:
+        ollama_client.on_startup_initialization()
+        logger.info('Ollama client is ready.')
+    except Exception as e:
+        logger.warning(f'Ollama is unavailable, continuing without model: {e}')
+
     diskcache_client.on_startup_initialization()
     logger.info('Diskcache client is ready.')
 
 def init_services():
-    """Инициализация сервисов бизнес-логики."""
+    """Инициализация сервисов бизнес-логики.
+
+    Схема БД и клиенты к этому моменту уже прошли свой старт.
+    """
     data_service.on_startup_initialization()
+    ai_agent_service.on_startup_initialization()
     auth_service.on_startup_initialization()
+    logger.info('Domain services are ready.')
 
 def init_components():
     """Инициализация компонент ядра: обработка ошибок и регистрация роутеров.
@@ -211,6 +236,9 @@ def shutdown_applications():
 
 def get_data_service() -> DataService:
     return data_service
+
+def get_ai_agent_service() -> AiAgentService:
+    return ai_agent_service
 
 def get_auth_service() -> AuthService:
     return auth_service
