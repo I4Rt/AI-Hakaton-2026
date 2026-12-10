@@ -46,6 +46,8 @@ class FormRepo(BaseRepo):
             form.name = data.name
         if data.requirements is not None:
             form.requirements = data.requirements
+        if data.descriptions is not None:
+            form.descriptions = data.descriptions
         if data.model_fields_set:
             form.updated_at = func.now()
         session.flush()

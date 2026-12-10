@@ -61,10 +61,9 @@ runuser -u ai-hakaton-backend -- sh -c 'nohup .venv/bin/python main.py </dev/nul
 | GET | `/tickets/priorities` | Возвращает справочник приоритетов в `priorities`. |
 | GET | `/tickets/categories` | Возвращает справочник категорий в `categories`. |
 | POST | `/tickets/{ticket_id}` | Частично изменяет тикет и возвращает его в `ticket`. Для отметки о выполнении отправьте `{"status":3}`. |
-
-| GET | `/forms` | Возвращает формы в `forms` с `name`, `requirements` и вложенными `fields`, упорядоченными по `position`. Каждый элемент `fields` содержит `title` и `requirements`. |
-| POST | `/forms` | Принимает `name`, необязательные `requirements` (по умолчанию пустая строка) и `fields`. Возвращает созданную форму в `form` со статусом HTTP 201. |
-| POST | `/forms/{form_id}` | Частично изменяет `name`, `requirements` и `fields`. Возвращает обновлённую форму в `form`. |
+| GET | `/forms` | Возвращает формы в `forms` с `name`, `requirements`, `descriptions` и вложенными `fields`, упорядоченными по `position`. Каждый элемент `fields` содержит `title` и `requirements`. |
+| POST | `/forms` | Принимает `name` и необязательные `requirements`, `descriptions` и `fields`. Для `requirements` и `descriptions` по умолчанию используется пустая строка. Возвращает созданную форму в `form` со статусом HTTP 201. |
+| POST | `/forms/{form_id}` | Частично изменяет `name`, `requirements`, `descriptions` и `fields`. Возвращает обновлённую форму в `form`. |
 | GET | `/computers` | Заглушка со списком `computers: []`. |
 | POST | `/computers/{computer_id}/info` | Возвращает исходный JSON из `GET http://<ip>:50051/diagnostics?format=compact`. `computer_id` — десятичное представление IPv4, например `3232235777` для `192.168.1.1`. Допустимы сети `10.0.0.0/8`, `172.16.0.0/12` и `192.168.0.0/16`. Некорректный ID даёт `422`, адрес вне этих сетей — `403`, сбой запроса к устройству — `502`. |
 
@@ -82,6 +81,7 @@ runuser -u ai-hakaton-backend -- sh -c 'nohup .venv/bin/python main.py </dev/nul
 {
   "name": "Запрос доступа",
   "requirements": "Кому и к какой системе нужен доступ",
+  "descriptions": "Форма для запроса доступа к рабочей системе",
   "fields": [{"title": "Система", "requirements": "Название системы", "position": 0}]
 }
 ```
