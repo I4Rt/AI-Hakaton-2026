@@ -102,10 +102,17 @@ diskcache_client = DiskcacheClient(
 device_client = DeviceClient()
 
 ollama_client = OllamaClient(
-    base_url        = env_config.ollama_base_url,
-    api_key         = env_config.ollama_api_key,
-    model           = env_config.ollama_model,
-    timeout_seconds = env_config.ollama_timeout_seconds,
+    base_url               = env_config.ollama_base_url,
+    api_key                = env_config.ollama_api_key,
+    model                  = env_config.ollama_model,
+    timeout_seconds        = env_config.ollama_timeout_seconds,
+    probe_timeout_seconds  = env_config.ollama_probe_timeout_seconds,
+    temperature            = env_config.ollama_temperature,
+    num_ctx                = env_config.ollama_num_ctx,
+    num_predict            = env_config.ollama_num_predict,
+    keep_alive             = env_config.ollama_keep_alive,
+    think                  = env_config.ollama_think,
+    max_concurrent         = env_config.ollama_max_concurrent,
 )
 
 fastapi_component = FastApiComponent(
@@ -136,8 +143,13 @@ queue_consumer_component = QueueConsumerComponent(
     units=[('hesk_delivery', hesk_delivery_service.deliver_next)] if hesk_delivery_service else [],
 )
 ai_agent_service = AiAgentService(
-    ollama_client = ollama_client,
-    data_service  = data_service,
+    ollama_client                   = ollama_client,
+    data_service                    = data_service,
+    max_retries                     = env_config.ai_max_retries,
+    max_stagnation_iterations       = env_config.ai_max_stagnation_iterations,
+    max_classification_iterations   = env_config.ai_max_classification_iterations,
+    max_field_iterations            = env_config.ai_max_field_iterations,
+    debug                           = env_config.ai_debug,
 )
 auth_service = AuthService(
     secret=env_config.jwt_secret.get_secret_value() if env_config.jwt_secret is not None else None,
@@ -216,6 +228,7 @@ def init_components():
     from fastapi.middleware.cors import CORSMiddleware
 
     from src.api.auth_router import auth_router
+    from src.api.chat_router import chat_router
     from src.api.computer_router import computer_router
     from src.api.errors import register_exception_handlers
     from src.api.form_router import form_router
@@ -232,7 +245,7 @@ def init_components():
     )
 
     fastapi_component.on_startup_initialization(
-        routers_list = [auth_router, ticket_router, form_router, computer_router]
+        routers_list = [auth_router, ticket_router, form_router, computer_router, chat_router]
     )
     queue_consumer_component.on_startup_initialization()
     logger.info('FastAPI component is ready.')

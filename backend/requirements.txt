@@ -10,9 +10,11 @@ faststream[kafka]==0.7.6
 fastapi==0.141.1
 greenlet==3.5.5
 h11==0.16.0
+httpx==0.28.1
 idna==3.19
 jmespath==1.1.0
 loguru==0.7.3
+ollama==0.6.5
 packaging==26.3
 psycopg2-binary==2.9.13
 pydantic==2.13.5

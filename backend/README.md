@@ -62,12 +62,9 @@ runuser -u ai-hakaton-backend -- sh -c 'nohup .venv/bin/python main.py </dev/nul
 | GET | `/tickets/categories` | Возвращает справочник категорий в `categories`. |
 | POST | `/tickets/{ticket_id}` | Частично изменяет тикет и возвращает его в `ticket`. Для отметки о выполнении отправьте `{"status":3}`. |
 
-### Отправка новых заявок в HESK
-
-[Инструкция для тестового стенда HESK 3.8.0](deploy/hesk/README.md).
-| GET | `/forms` | Возвращает формы в `forms` с `name` и вложенными `fields`, упорядоченными по `position`. Каждый элемент `fields` содержит `title` и `requirements`. |
-| POST | `/forms` | Принимает `name` и необязательные `fields`. Возвращает созданную форму в `form` со статусом HTTP 201. |
-| POST | `/forms/{form_id}` | Частично изменяет `name` и `fields`. Возвращает обновлённую форму в `form`. |
+| GET | `/forms` | Возвращает формы в `forms` с `name`, `requirements` и вложенными `fields`, упорядоченными по `position`. Каждый элемент `fields` содержит `title` и `requirements`. |
+| POST | `/forms` | Принимает `name`, необязательные `requirements` (по умолчанию пустая строка) и `fields`. Возвращает созданную форму в `form` со статусом HTTP 201. |
+| POST | `/forms/{form_id}` | Частично изменяет `name`, `requirements` и `fields`. Возвращает обновлённую форму в `form`. |
 | GET | `/computers` | Заглушка со списком `computers: []`. |
 | POST | `/computers/{computer_id}/info` | Возвращает исходный JSON из `GET http://<ip>:50051/diagnostics?format=compact`. `computer_id` — десятичное представление IPv4, например `3232235777` для `192.168.1.1`. Допустимы сети `10.0.0.0/8`, `172.16.0.0/12` и `192.168.0.0/16`. Некорректный ID даёт `422`, адрес вне этих сетей — `403`, сбой запроса к устройству — `502`. |
 
@@ -84,8 +81,13 @@ runuser -u ai-hakaton-backend -- sh -c 'nohup .venv/bin/python main.py </dev/nul
 ```json
 {
   "name": "Запрос доступа",
+  "requirements": "Кому и к какой системе нужен доступ",
   "fields": [{"title": "Система", "requirements": "Название системы", "position": 0}]
 }
 ```
 
 При редактировании формы отправляйте только нужные свойства. Если в запросе присутствует `fields`, его содержимое становится полным списком полей. Для существующих полей передавайте `id` из ответа API, а для новых опускайте `id`. Передайте `"fields": []`, чтобы удалить все поля.
+
+### Отправка новых заявок в HESK
+
+При включённой интеграции заявки из REST API и [WebSocket-чата](WS.MD) попадают в очередь доставки. Настройка описана в [инструкции для тестового стенда HESK 3.8.0](deploy/hesk/README.md).

@@ -4,7 +4,7 @@ from sqlalchemy import Connection, func, inspect, select, text
 from sqlalchemy.orm import Session
 
 from src.db.models.form_model import FormModel
-from src.dto.form_dto import FormCreateDTO, FormDTO
+from src.dto.form_dto import FormCreateDTO, FormDTO, FormUpdateDTO
 
 from .base_repo import BaseRepo
 
@@ -35,19 +35,18 @@ class FormRepo(BaseRepo):
         statement = select(FormModel).order_by(FormModel.created_at, FormModel.id)
         return [FormDTO.model_validate(form) for form in session.scalars(statement)]
 
-    def create_in_session(self, session: Session, name: str) -> FormDTO:
-        form = FormModel(name=name)
-        session.add(form)
-        session.flush()
-        return FormDTO.model_validate(form)
+    def create_in_session(self, session: Session, data: FormCreateDTO) -> FormDTO:
+        return self._insert_in_session(session, data, FormDTO)
 
-    def update(self, session: Session, form_id: UUID, name: str | None, fields_changed: bool) -> FormDTO:
+    def update(self, session: Session, form_id: UUID, data: FormUpdateDTO) -> FormDTO:
         form = session.get(FormModel, form_id, with_for_update=True)
         if form is None:
             raise self.EntityNotFoundException(f'Form {form_id} does not exist')
-        if name is not None:
-            form.name = name
-        if name is not None or fields_changed:
+        if data.name is not None:
+            form.name = data.name
+        if data.requirements is not None:
+            form.requirements = data.requirements
+        if data.model_fields_set:
             form.updated_at = func.now()
         session.flush()
         return FormDTO.model_validate(form)
